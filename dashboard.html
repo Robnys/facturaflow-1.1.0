@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FacturaFlow - Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; background: #f8f9fa; }
+        .header { background: white; padding: 15px 20px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5em; font-weight: bold; color: #2563eb; }
+        .btn { padding: 10px 20px; background: #2563eb; color: white; text-decoration: none; border-radius: 5px; border: none; cursor: pointer; font-size: 1em; }
+        .btn:hover { background: #1d4ed8; }
+        .btn-danger { background: #dc2626; }
+        .btn-danger:hover { background: #b91c1c; }
+        .btn-success { background: #10b981; }
+        .btn-success:hover { background: #059669; }
+        .container { display: flex; min-height: calc(100vh - 60px); }
+        .sidebar { width: 250px; background: white; border-right: 1px solid #ddd; padding: 20px 0; }
+        .sidebar-item { padding: 15px 20px; cursor: pointer; border-bottom: 1px solid #f0f0f0; }
+        .sidebar-item:hover { background: #f8f9fa; }
+        .sidebar-item.active { background: #e0f2fe; color: #2563eb; font-weight: bold; }
+        .main-content { flex: 1; padding: 20px; }
+        .section-title { font-size: 1.8em; margin-bottom: 20px; color: #2563eb; }
+        .filter-buttons { margin-bottom: 20px; }
+        .filter-btn { margin-right: 10px; margin-bottom: 10px; padding: 8px 16px; background: white; border: 1px solid #ddd; border-radius: 5px; cursor: pointer; }
+        .filter-btn.active { background: #2563eb; color: white; }
+        .invoice-table { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .invoice-table table { width: 100%; border-collapse: collapse; }
+        .invoice-table th { background: #f8f9fa; padding: 15px; text-align: left; font-weight: bold; color: #2563eb; }
+        .invoice-table td { padding: 15px; border-bottom: 1px solid #f0f0f0; }
+        .invoice-table tr:hover { background: #f8f9fa; }
+        .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.9em; font-weight: bold; }
+        .status-pending { background: #fef3c7; color: #92400e; }
+        .status-paid { background: #d1fae5; color: #065f46; }
+        .status-overdue { background: #fee2e2; color: #991b1b; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #666; }
+        .form-container { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #333; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 1em; }
+        .form-actions { margin-top: 20px; }
+        .hidden { display: none; }
+        @media (max-width: 768px) {
+            .sidebar { width: 200px; }
+            .container { flex-direction: column; }
+            .sidebar { width: 100%; border-right: none; border-bottom: 1px solid #ddd; }
+            .invoice-table { overflow-x: auto; }
+            .filter-buttons { display: flex; flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">FacturaFlow</div>
+        <button class="btn btn-danger" onclick="logout()">Cerrar sesión</button>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="sidebar-item active" onclick="showSection('invoices')">Facturas</div>
+            <div class="sidebar-item" onclick="showSection('create')">Crear factura</div>
+            <div class="sidebar-item" onclick="showSection('clients')">Clientes</div>
+            <div class="sidebar-item" onclick="showSection('summary')">Resumen</div>
+        </div>
+
+        <div class="main-content">
+            <div id="invoices-section">
+                <h1 class="section-title">Facturas</h1>
+                <div class="filter-buttons">
+                    <span id="summaryLabels">Todas: 100%</span>
+                    <button class="filter-btn active" onclick="filterInvoices('all')">Todas</button>
+                    <button class="filter-btn" onclick="filterInvoices('pending')">Pendientes</button>
+                    <button class="filter-btn" onclick="filterInvoices('paid')">Pagadas</button>
+                    <button class="filter-btn" onclick="filterInvoices('overdue')">Vencidas</button>
+                </div>
+                <button class="btn" onclick="showSection('create')">Crear nueva factura</button>
+                <div class="invoice-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Número</th>
+                                <th>Cliente</th>
+                                <th>Fecha</th>
+                                <th>Importe</th>
+                                <th>Estado</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="invoiceTableBody">
+                            <tr>
+                                <td colspan="6" class="empty-state">
+                                    <p>No hay facturas todavía.</p>
+                                    <p>Usa el botón "<strong>Crear factura</strong>" para empezar.</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="create-section" class="hidden">
+                <h1 class="section-title">Crear factura</h1>
+                <div class="form-container">
+                    <form id="invoiceForm">
+                        <div class="form-group">
+                            <label for="clientSelect">Cliente *</label>
+                            <select id="clientSelect" required style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 1em;">
+                                <option value="">Seleccionar cliente...</option>
+                            </select>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label>Conceptos de la factura</label>
+                            <div id="conceptsContainer">
+                                <div class="concept-row" style="display: flex; gap: 10px; margin-bottom: 10px;">
+                                    <input type="text" placeholder="Concepto" style="flex: 2; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-desc">
+                                    <input type="number" placeholder="Base" step="0.01" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-base">
+                                    <select style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-iva">
+                                        <option value="0.21">21%</option>
+                                        <option value="0.10">10%</option>
+                                        <option value="0.04">4%</option>
+                                        <option value="0">0%</option>
+                                    </select>
+                                    <button type="button" onclick="removeConcept(this)" style="padding: 8px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer;">×</button>
+                                </div>
+                            </div>
+                            <button type="button" onclick="addConcept()" style="margin-top: 10px; padding: 8px 16px; background: #2563eb; color: white; border: none; border-radius: 5px; cursor: pointer;">+ Añadir concepto</button>
+                        </div>
+                        
+                        <div style="margin: 20px 0; padding: 15px; background: #f8f9fa; border-radius: 5px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <span>Base imponible:</span>
+                                <span id="baseTotal">EUR 0.00</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <span>IVA:</span>
+                                <span id="ivaTotal">EUR 0.00</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 1.2em; border-top: 1px solid #ddd; padding-top: 10px;">
+                                <span>Total:</span>
+                                <span id="totalInvoice">EUR 0.00</span>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="dueDate">Fecha de vencimiento *</label>
+                            <input type="date" id="dueDate" required>
+                        </div>
+                        
+                        <div class="form-group">
+                            <label for="notes">Notas</label>
+                            <textarea id="notes" rows="3" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 1em; resize: vertical;" placeholder="Notas adicionales de la factura..."></textarea>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn">Guardar factura</button>
+                            <button type="button" class="btn btn-danger" onclick="showSection('invoices')">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="clients-section" class="hidden">
+                <h1 class="section-title">Clientes</h1>
+                <button class="btn" onclick="showAddClientForm()">Añadir cliente</button>
+                <div class="client-table" style="margin-top: 20px;">
+                    <table style="width: 100%; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <thead>
+                            <tr style="background: #f8f9fa;">
+                                <th style="padding: 15px; text-align: left; color: #2563eb;">Nombre</th>
+                                <th style="padding: 15px; text-align: left; color: #2563eb;">NIF/CIF</th>
+                                <th style="padding: 15px; text-align: left; color: #2563eb;">Email</th>
+                                <th style="padding: 15px; text-align: left; color: #2563eb;">Teléfono</th>
+                                <th style="padding: 15px; text-align: left; color: #2563eb;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientTableBody">
+                            <tr>
+                                <td colspan="5" class="empty-state">No hay clientes registrados.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="add-client-section" class="hidden">
+                <h1 class="section-title">Añadir Cliente</h1>
+                <div class="form-container">
+                    <form id="clientForm">
+                        <div class="form-group">
+                            <label for="clientName">Nombre *</label>
+                            <input type="text" id="clientName" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="clientNif">NIF/CIF *</label>
+                            <input type="text" id="clientNif" required placeholder="Ej: 12345678A o B12345678">
+                        </div>
+                        <div class="form-group">
+                            <label for="clientEmail">Email *</label>
+                            <input type="email" id="clientEmail" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="clientPhone">Teléfono</label>
+                            <input type="tel" id="clientPhone" placeholder="Ej: 600123456">
+                        </div>
+                        <div class="form-group">
+                            <label for="clientAddress">Dirección</label>
+                            <input type="text" id="clientAddress" placeholder="Calle, número, ciudad">
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn">Guardar cliente</button>
+                            <button type="button" class="btn btn-danger" onclick="showSection('clients')">Cancelar</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="summary-section" class="hidden">
+                <h1 class="section-title">Resumen</h1>
+                <div class="empty-state">
+                    <p>Resumen de facturación próximamente disponible.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        let invoices = [];
+        let clients = [];
+        let currentFilter = 'all';
+        let invoiceCounter = 1;
+        let clientCounter = 1;
+        
+        // Sistema de usuarios
+        let currentUser = null;
+        let users = [];
+
+        // Funciones de usuario
+        function login(email, password) {
+            const user = users.find(u => u.email === email && u.password === password);
+            if (user) {
+                currentUser = user;
+                localStorage.setItem('facturaflow_currentuser', JSON.stringify(user));
+                return true;
+            }
+            return false;
+        }
+
+        function register(userData) {
+            if (users.find(u => u.email === userData.email)) {
+                return { success: false, message: 'El email ya está registrado' };
+            }
+            
+            const newUser = {
+                id: Date.now(),
+                ...userData,
+                createdAt: new Date().toISOString()
+            };
+            
+            users.push(newUser);
+            saveUsersToLocalStorage();
+            return { success: true, user: newUser };
+        }
+
+        function saveUsersToLocalStorage() {
+            localStorage.setItem('facturaflow_users', JSON.stringify(users));
+        }
+
+        function loadUsersFromLocalStorage() {
+            const saved = localStorage.getItem('facturaflow_users');
+            if (saved) {
+                users = JSON.parse(saved);
+            }
+        }
+
+        function loadCurrentUser() {
+            const saved = localStorage.getItem('facturaflow_currentuser');
+            if (saved) {
+                currentUser = JSON.parse(saved);
+            }
+        }
+
+        function showSection(section) {
+            document.querySelectorAll('.sidebar-item').forEach(item => item.classList.remove('active'));
+            document.querySelectorAll('[id$="-section"]').forEach(sec => sec.classList.add('hidden'));
+            
+            event.target.classList.add('active');
+            document.getElementById(section + '-section').classList.remove('hidden');
+        }
+
+        function showAddClientForm() {
+            document.querySelectorAll('.sidebar-item').forEach(item => item.classList.remove('active'));
+            document.querySelectorAll('[id$="-section"]').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById('add-client-section').classList.remove('hidden');
+        }
+
+        function renderInvoices() {
+            const tbody = document.getElementById('invoiceTableBody');
+            let filteredInvoices = invoices;
+
+            if (currentFilter !== 'all') {
+                filteredInvoices = invoices.filter(inv => inv.status === currentFilter);
+            }
+
+            const total = filteredInvoices.length;
+            const totalPending = filteredInvoices.filter(inv => inv.status === 'pending').length;
+            const totalPaid = filteredInvoices.filter(inv => inv.status === 'paid').length;
+            const totalOverdue = filteredInvoices.filter(inv => inv.status === 'overdue').length;
+
+            document.getElementById('summaryLabels').innerHTML =
+                '<strong>[' +
+                totalPending + '] pendientes,</strong> ' +
+                '<strong>[' +
+                totalPaid + '] pagadas,</strong> ' +
+                '<strong>[' +
+                totalOverdue + '] vencidas</strong>';
+
+            if (filteredInvoices.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No hay facturas que mostrar.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredInvoices.map(invoice => `
+                <tr>
+                    <td>#${invoice.number}</td>
+                    <td>${invoice.clientName}</td>
+                    <td>${invoice.date}</td>
+                    <td>EUR ${invoice.total.toFixed(2)}</td>
+                    <td><span class="status-badge status-${invoice.status}">${getStatusText(invoice.status)}</span></td>
+                    <td>
+                        ${invoice.status === 'pending' ? `<button class="btn btn-success" onclick="markAsPaid(${invoice.id})">Marcar pagada</button>` : ''}
+                        <button class="btn" style="margin-left: 5px; padding: 5px 10px; font-size: 0.9em;" onclick="viewInvoice(${invoice.id})">Ver</button>
+                        <button class="btn btn-danger" style="margin-left: 5px; padding: 5px 10px; font-size: 0.9em;" onclick="deleteInvoice(${invoice.id})">Eliminar</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getStatusText(status) {
+            const statusMap = {
+                'pending': 'Pendiente',
+                'paid': 'Pagada',
+                'overdue': 'Vencida'
+            };
+            return statusMap[status] || status;
+        }
+
+        function markAsPaid(id) {
+            const invoice = invoices.find(inv => inv.id === id);
+            if (invoice) {
+                invoice.status = 'paid';
+                renderInvoices();
+            }
+        }
+
+        function deleteInvoice(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar esta factura?')) {
+                invoices = invoices.filter(inv => inv.id !== id);
+                saveInvoicesToLocalStorage();
+                renderInvoices();
+            }
+        }
+
+        function viewInvoice(id) {
+            const invoice = invoices.find(inv => inv.id === id);
+            if (invoice) {
+                let conceptsHtml = '';
+                invoice.concepts.forEach(concept => {
+                    conceptsHtml += `
+                        <tr>
+                            <td style="padding: 10px; border-bottom: 1px solid #f0f0f0;">${concept.description}</td>
+                            <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">EUR ${concept.base.toFixed(2)}</td>
+                            <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">${(concept.ivaRate * 100).toFixed(0)}%</td>
+                            <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right;">EUR ${concept.iva.toFixed(2)}</td>
+                            <td style="padding: 10px; border-bottom: 1px solid #f0f0f0; text-align: right; font-weight: bold;">EUR ${concept.total.toFixed(2)}</td>
+                        </tr>
+                    `;
+                });
+                
+                const invoiceHtml = `
+                    <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center;" onclick="this.remove()">
+                        <div style="background: white; padding: 30px; border-radius: 10px; max-width: 800px; max-height: 90vh; overflow-y: auto;" onclick="event.stopPropagation()">
+                            <h2 style="color: #2563eb; margin-bottom: 20px;">Factura #${invoice.number}</h2>
+                            
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+                                <div>
+                                    <p><strong>Cliente:</strong> ${invoice.clientName}</p>
+                                    <p><strong>NIF:</strong> ${invoice.clientNif}</p>
+                                </div>
+                                <div style="text-align: right;">
+                                    <p><strong>Fecha:</strong> ${invoice.date}</p>
+                                    <p><strong>Vencimiento:</strong> ${invoice.dueDate}</p>
+                                </div>
+                            </div>
+                            
+                            <table style="width: 100%; margin-bottom: 20px;">
+                                <thead>
+                                    <tr style="background: #f8f9fa;">
+                                        <th style="padding: 10px; text-align: left;">Concepto</th>
+                                        <th style="padding: 10px; text-align: right;">Base</th>
+                                        <th style="padding: 10px; text-align: right;">IVA</th>
+                                        <th style="padding: 10px; text-align: right;">Importe IVA</th>
+                                        <th style="padding: 10px; text-align: right;">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${conceptsHtml}
+                                </tbody>
+                            </table>
+                            
+                            <div style="text-align: right; margin-bottom: 20px;">
+                                <p>Base imponible: <strong>EUR ${invoice.baseTotal.toFixed(2)}</strong></p>
+                                <p>IVA: <strong>EUR ${invoice.ivaTotal.toFixed(2)}</strong></p>
+                                <p style="font-size: 1.2em; color: #2563eb;">Total: <strong>EUR ${invoice.total.toFixed(2)}</strong></p>
+                            </div>
+                            
+                            ${invoice.notes ? `<div style="margin-bottom: 20px;"><strong>Notas:</strong><p>${invoice.notes}</p></div>` : ''}
+                            
+                            <button onclick="this.parentElement.parentElement.remove()" style="padding: 10px 20px; background: #2563eb; color: white; border: none; border-radius: 5px; cursor: pointer;">Cerrar</button>
+                        </div>
+                    </div>
+                `;
+                document.body.insertAdjacentHTML('beforeend', invoiceHtml);
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('facturaflow_currentuser');
+            window.location = 'index.html';
+        }
+
+        function renderClients() {
+            const tbody = document.getElementById('clientTableBody');
+            
+            if (clients.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No hay clientes registrados.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = clients.map(client => `
+                <tr>
+                    <td style="padding: 15px; border-bottom: 1px solid #f0f0f0;">${client.name}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #f0f0f0;">${client.nif}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #f0f0f0;">${client.email}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #f0f0f0;">${client.phone || '-'}</td>
+                    <td style="padding: 15px; border-bottom: 1px solid #f0f0f0;">
+                        <button class="btn" style="margin-right: 10px; padding: 5px 10px; font-size: 0.9em;" onclick="editClient(${client.id})">Editar</button>
+                        <button class="btn btn-danger" style="padding: 5px 10px; font-size: 0.9em;" onclick="deleteClient(${client.id})">Eliminar</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function deleteClient(id) {
+            if (confirm('¿Estás seguro de que quieres eliminar este cliente?')) {
+                clients = clients.filter(client => client.id !== id);
+                saveClientsToLocalStorage();
+                renderClients();
+            }
+        }
+
+        function editClient(id) {
+            const client = clients.find(c => c.id === id);
+            if (client) {
+                document.getElementById('clientName').value = client.name;
+                document.getElementById('clientNif').value = client.nif;
+                document.getElementById('clientEmail').value = client.email;
+                document.getElementById('clientPhone').value = client.phone || '';
+                document.getElementById('clientAddress').value = client.address || '';
+                
+                showAddClientForm();
+                
+                document.getElementById('clientForm').onsubmit = function(e) {
+                    e.preventDefault();
+                    updateClient(id);
+                };
+            }
+        }
+
+        function updateClient(id) {
+            const clientIndex = clients.findIndex(c => c.id === id);
+            if (clientIndex !== -1) {
+                clients[clientIndex] = {
+                    ...clients[clientIndex],
+                    name: document.getElementById('clientName').value,
+                    nif: document.getElementById('clientNif').value,
+                    email: document.getElementById('clientEmail').value,
+                    phone: document.getElementById('clientPhone').value,
+                    address: document.getElementById('clientAddress').value
+                };
+                
+                saveClientsToLocalStorage();
+                renderClients();
+                loadClientsInSelect(); // BUG #3: Actualizar selector al editar cliente
+                showSection('clients');
+                
+                document.getElementById('clientForm').reset();
+                document.getElementById('clientForm').onsubmit = function(e) {
+                    e.preventDefault();
+                    saveClient();
+                };
+            }
+        }
+
+        function saveClient() {
+            const client = {
+                id: Date.now(),
+                name: document.getElementById('clientName').value,
+                nif: document.getElementById('clientNif').value,
+                email: document.getElementById('clientEmail').value,
+                phone: document.getElementById('clientPhone').value,
+                address: document.getElementById('clientAddress').value,
+                createdAt: new Date().toISOString()
+            };
+
+            clients.push(client);
+            saveClientsToLocalStorage();
+            renderClients();
+            loadClientsInSelect(); // CRÍTICO: Actualizar selector de clientes
+            showSection('clients');
+            document.getElementById('clientForm').reset();
+        }
+
+        function saveClientsToLocalStorage() {
+            localStorage.setItem('facturaflow_clients', JSON.stringify(clients));
+        }
+
+        function loadClientsFromLocalStorage() {
+            const saved = localStorage.getItem('facturaflow_clients');
+            if (saved) {
+                clients = JSON.parse(saved);
+            }
+        }
+
+        function validateNIF(nif) {
+            const nifRegex = /^[0-9]{8}[A-Z]$/;
+            const cifRegex = /^[A-Z][0-9]{8}$/;
+            return nifRegex.test(nif) || cifRegex.test(nif);
+        }
+
+        document.getElementById('clientForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const nif = document.getElementById('clientNif').value.toUpperCase();
+            if (!validateNIF(nif)) {
+                alert('NIF/CIF no válido. Formato: 12345678A o B12345678');
+                return;
+            }
+            
+            const email = document.getElementById('clientEmail').value;
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                alert('Email no válido');
+                return;
+            }
+            
+            // BUG #2: Validar email duplicado
+            const existingClient = clients.find(c => c.email === email);
+            if (existingClient) {
+                alert('Ya existe un cliente con este email');
+                return;
+            }
+            
+            // BUG #4: Validar dirección obligatoria
+            const address = document.getElementById('clientAddress').value.trim();
+            if (!address) {
+                alert('La dirección es obligatoria para facturas legales');
+                return;
+            }
+            
+            saveClient();
+        });
+
+        function loadClientsInSelect() {
+            const select = document.getElementById('clientSelect');
+            select.innerHTML = '<option value="">Seleccionar cliente...</option>';
+            
+            clients.forEach(client => {
+                const option = document.createElement('option');
+                option.value = client.id;
+                option.textContent = `${client.name} - ${client.nif}`;
+                select.appendChild(option);
+            });
+        }
+
+        function addConcept() {
+            const container = document.getElementById('conceptsContainer');
+            const newConcept = document.createElement('div');
+            newConcept.className = 'concept-row';
+            newConcept.style.cssText = 'display: flex; gap: 10px; margin-bottom: 10px;';
+            newConcept.innerHTML = `
+                <input type="text" placeholder="Concepto" style="flex: 2; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-desc">
+                <input type="number" placeholder="Base" step="0.01" style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-base">
+                <select style="flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;" class="concept-iva">
+                    <option value="0.21">21%</option>
+                    <option value="0.10">10%</option>
+                    <option value="0.04">4%</option>
+                    <option value="0">0%</option>
+                </select>
+                <button type="button" onclick="removeConcept(this)" style="padding: 8px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer;">×</button>
+            `;
+            container.appendChild(newConcept);
+            
+            newConcept.querySelectorAll('input, select').forEach(input => {
+                input.addEventListener('input', calculateTotals);
+            });
+        }
+
+        function removeConcept(button) {
+            const concepts = document.querySelectorAll('.concept-row');
+            if (concepts.length > 1) {
+                button.parentElement.remove();
+                calculateTotals();
+            }
+        }
+
+        function calculateTotals() {
+            let baseTotal = 0;
+            let ivaTotal = 0;
+            
+            document.querySelectorAll('.concept-row').forEach(row => {
+                const base = parseFloat(row.querySelector('.concept-base').value) || 0;
+                const ivaRate = parseFloat(row.querySelector('.concept-iva').value) || 0;
+                
+                baseTotal += base;
+                ivaTotal += base * ivaRate;
+            });
+            
+            const total = baseTotal + ivaTotal;
+            
+            document.getElementById('baseTotal').textContent = `EUR ${baseTotal.toFixed(2)}`;
+            document.getElementById('ivaTotal').textContent = `EUR ${ivaTotal.toFixed(2)}`;
+            document.getElementById('totalInvoice').textContent = `EUR ${total.toFixed(2)}`;
+        }
+
+        document.getElementById('invoiceForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const clientId = document.getElementById('clientSelect').value;
+            if (!clientId) {
+                alert('Debes seleccionar un cliente');
+                return;
+            }
+            
+            const client = clients.find(c => c.id == clientId);
+            if (!client) {
+                alert('Cliente no válido');
+                return;
+            }
+            
+            const concepts = [];
+            let baseTotal = 0;
+            let ivaTotal = 0;
+            
+            document.querySelectorAll('.concept-row').forEach(row => {
+                const desc = row.querySelector('.concept-desc').value;
+                const base = parseFloat(row.querySelector('.concept-base').value) || 0;
+                const ivaRate = parseFloat(row.querySelector('.concept-iva').value) || 0;
+                
+                if (desc && base > 0) {
+                    concepts.push({
+                        description: desc,
+                        base: base,
+                        ivaRate: ivaRate,
+                        iva: base * ivaRate,
+                        total: base + (base * ivaRate)
+                    });
+                    
+                    baseTotal += base;
+                    ivaTotal += base * ivaRate;
+                }
+            });
+            
+            if (concepts.length === 0) {
+                alert('Debes añadir al menos un concepto con importe');
+                return;
+            }
+            
+            const invoice = {
+                id: Date.now(),
+                number: generateInvoiceNumber(), // BUG #5: Números secuenciales reales por año
+                clientId: client.id,
+                clientName: client.name,
+                clientNif: client.nif,
+                concepts: concepts,
+                baseTotal: baseTotal,
+                ivaTotal: ivaTotal,
+                total: baseTotal + ivaTotal,
+                date: new Date().toLocaleDateString('es-ES'),
+                dueDate: document.getElementById('dueDate').value,
+                notes: document.getElementById('notes').value,
+                status: 'pending'
+            };
+
+            invoices.push(invoice);
+            saveInvoicesToLocalStorage();
+            
+            document.getElementById('invoiceForm').reset();
+            
+            document.getElementById('conceptsContainer').innerHTML = `
+                <div class='concept-row' style='display: flex; gap: 10px; margin-bottom: 10px;'>
+                    <input type='text' placeholder='Concepto' style='flex: 2; padding: 8px; border: 1px solid #ddd; border-radius: 5px;' class='concept-desc'>
+                    <input type='number' placeholder='Base' step='0.01' style='flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;' class='concept-base'>
+                    <select style='flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 5px;' class='concept-iva'>
+                        <option value='0.21'>21%</option>
+                        <option value='0.10'>10%</option>
+                        <option value='0.04'>4%</option>
+                        <option value='0'>0%</option>
+                    </select>
+                    <button type='button' onclick='removeConcept(this)' style='padding: 8px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer;'>×</button>
+                </div>
+            `;
+            
+            calculateTotals();
+            showSection('invoices');
+            renderInvoices();
+        });
+
+        function generateInvoiceNumber() {
+            const currentYear = new Date().getFullYear();
+            const yearInvoices = invoices.filter(inv => {
+                const invYear = new Date(inv.date).getFullYear();
+                return invYear === currentYear;
+            });
+            
+            const nextNumber = yearInvoices.length + 1;
+            return `${String(nextNumber).padStart(3, '0')}/${currentYear}`;
+        }
+
+        function saveInvoicesToLocalStorage() {
+            localStorage.setItem('facturaflow_invoices', JSON.stringify(invoices));
+        }
+
+        function loadInvoicesFromLocalStorage() {
+            const saved = localStorage.getItem('facturaflow_invoices');
+            if (saved) {
+                invoices = JSON.parse(saved);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUsersFromLocalStorage();
+            loadCurrentUser();
+            
+            if (!currentUser) {
+                showLoginModal();
+                return;
+            }
+            
+            loadClientsFromLocalStorage();
+            loadInvoicesFromLocalStorage();
+            renderClients();
+            renderInvoices();
+            loadClientsInSelect();
+            
+            document.querySelectorAll('.concept-desc, .concept-base, .concept-iva').forEach(input => {
+                input.addEventListener('input', calculateTotals);
+            });
+        });
+    </script>
+</body>
+</html>

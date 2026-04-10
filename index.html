@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FacturaFlow - Facturación Simple</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; background: #f8f9fa; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 60px 0; background: white; border-radius: 10px; margin-bottom: 40px; }
+        .header h1 { font-size: 3em; color: #2563eb; margin-bottom: 20px; }
+        .header p { font-size: 1.2em; color: #666; margin-bottom: 30px; }
+        .btn { display: inline-block; padding: 15px 30px; background: #2563eb; color: white; text-decoration: none; border-radius: 5px; font-size: 1.1em; border: none; cursor: pointer; transition: background 0.3s; }
+        .btn:hover { background: #1d4ed8; }
+        .btn-secondary { background: #6b7280; }
+        .btn-secondary:hover { background: #4b5563; }
+        .benefits { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin-bottom: 60px; }
+        .benefit-card { background: white; padding: 30px; border-radius: 10px; text-align: center; }
+        .benefit-card h3 { color: #2563eb; margin-bottom: 15px; font-size: 1.4em; }
+        .form-section { background: white; padding: 40px; border-radius: 10px; text-align: center; margin-bottom: 60px; }
+        .form-section h2 { margin-bottom: 30px; color: #2563eb; }
+        .form-group { margin-bottom: 20px; text-align: left; max-width: 400px; margin-left: auto; margin-right: auto; }
+        .form-group input { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 5px; font-size: 1em; }
+        .testimonials { background: white; padding: 40px; border-radius: 10px; margin-bottom: 60px; }
+        .testimonials h2 { text-align: center; margin-bottom: 30px; color: #2563eb; }
+        .testimonial { margin-bottom: 25px; padding: 20px; background: #f8f9fa; border-radius: 8px; }
+        .testimonial strong { color: #2563eb; }
+        .faq { background: white; padding: 40px; border-radius: 10px; }
+        .faq h2 { text-align: center; margin-bottom: 30px; color: #2563eb; }
+        .faq-item { margin-bottom: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px; }
+        .faq-item h3 { color: #2563eb; margin-bottom: 10px; }
+        .message { padding: 15px; background: #10b981; color: white; border-radius: 5px; margin: 20px 0; display: none; }
+        .tabs { display: flex; justify-content: center; margin-bottom: 30px; }
+        .tab { padding: 10px 20px; background: #e5e7eb; border: none; cursor: pointer; border-radius: 5px 5px 0 0; margin-right: 5px; }
+        .tab.active { background: #2563eb; color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        @media (max-width: 768px) {
+            .header h1 { font-size: 2em; }
+            .container { padding: 10px; }
+            .form-section, .testimonials, .faq { padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>FacturaFlow</h1>
+            <p>Facturación simple y profesional para tu negocio</p>
+            <div class="tabs">
+                <button class="tab active" onclick="showTab('login')">Iniciar Sesión</button>
+                <button class="tab" onclick="showTab('register')">Crear Cuenta</button>
+            </div>
+        </div>
+
+        <div class="form-section">
+            <!-- Login Form -->
+            <div id="loginTab" class="tab-content active">
+                <h2>Iniciar Sesión</h2>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <input type="email" id="loginEmail" placeholder="Email" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" id="loginPassword" placeholder="Contraseña" required>
+                    </div>
+                    <button type="submit" class="btn">Entrar</button>
+                </form>
+            </div>
+
+            <!-- Register Form -->
+            <div id="registerTab" class="tab-content">
+                <h2>Crear Cuenta</h2>
+                <form id="registerForm">
+                    <div class="form-group">
+                        <input type="text" id="regName" placeholder="Nombre completo" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="email" id="regEmail" placeholder="Email" required>
+                    </div>
+                    <div class="form-group">
+                        <input type="password" id="regPassword" placeholder="Contraseña (mínimo 6 caracteres)" required minlength="6">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="regCompany" placeholder="Empresa (opcional)">
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="regNif" placeholder="NIF/CIF (opcional)">
+                    </div>
+                    <button type="submit" class="btn">Crear Cuenta</button>
+                </form>
+            </div>
+
+            <div id="successMessage" class="message">
+                ¡Cuenta creada correctamente! Redirigiendo al panel...
+            </div>
+            
+            <div style="text-align: center; margin-top: 20px;">
+                <button type="button" onclick="clearAllData(); alert('Datos limpiados. Recarga la página para empezar de nuevo.');" style="padding: 8px 16px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 0.9em;">
+                    Limpiar todos los datos (prueba)
+                </button>
+            </div>
+        </div>
+
+        <div class="benefits">
+            <div class="benefit-card">
+                <h3>⚡ Ahorra tiempo</h3>
+                <p>Crea facturas profesionales en menos de 2 minutos. Olvídate de hojas de cálculo complicadas.</p>
+            </div>
+            <div class="benefit-card">
+                <h3>📊 Todo organizado</h3>
+                <p>Gestiona clientes, facturas y pagos desde un único panel intuitivo.</p>
+            </div>
+            <div class="benefit-card">
+                <h3>💰 Mejora tu cashflow</h3>
+                <p>Controla qué facturas están pagadas y cuáles te deben pagar.</p>
+            </div>
+        </div>
+
+        <div class="testimonials">
+            <h2>Lo que dicen nuestros usuarios</h2>
+            <div class="testimonial">
+                <p>"FacturaFlow ha simplificado completamente mi facturación. Antes tardaba horas, ahora solo minutos."</p>
+                <p><strong>- María González, Autónoma</strong></p>
+            </div>
+            <div class="testimonial">
+                <p>"La gestión de clientes es increíble. Todo en un solo lugar y muy fácil de usar."</p>
+                <p><strong>- Javier Martínez, Consultor</strong></p>
+            </div>
+        </div>
+
+        <div class="faq">
+            <h2>Preguntas Frecuentes</h2>
+            <div class="faq-item">
+                <h3>¿Es realmente gratis?</h3>
+                <p>Sí, puedes crear una cuenta gratuita y probar todas las funcionalidades sin compromiso.</p>
+            </div>
+            <div class="faq-item">
+                <h3>¿Puedo exportar mis facturas?</h3>
+                <p>Claro, puedes descargar todas tus facturas en formato PDF cuando lo necesites.</p>
+            </div>
+            <div class="faq-item">
+                <h3>¿Funciona en móviles?</h3>
+                <p>Sí, FacturaFlow funciona perfectamente en cualquier dispositivo: móvil, tablet o computadora.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sistema de usuarios
+        let users = [];
+
+        function saveUsersToLocalStorage() {
+            localStorage.setItem('facturaflow_users', JSON.stringify(users));
+        }
+
+        function loadUsersFromLocalStorage() {
+            const saved = localStorage.getItem('facturaflow_users');
+            if (saved) {
+                users = JSON.parse(saved);
+            }
+        }
+
+        function clearAllData() {
+            localStorage.removeItem('facturaflow_users');
+            localStorage.removeItem('facturaflow_currentuser');
+            users = [];
+            console.log('Todos los datos han sido eliminados');
+        }
+
+        function login(email, password) {
+            const user = users.find(u => u.email === email && u.password === password);
+            if (user) {
+                localStorage.setItem('facturaflow_currentuser', JSON.stringify(user));
+                return true;
+            }
+            return false;
+        }
+
+        function register(userData) {
+            if (users.find(u => u.email === userData.email)) {
+                return { success: false, message: 'El email ya está registrado' };
+            }
+            
+            const newUser = {
+                id: Date.now(),
+                ...userData,
+                createdAt: new Date().toISOString()
+            };
+            
+            users.push(newUser);
+            saveUsersToLocalStorage();
+            return { success: true, user: newUser };
+        }
+
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            
+            // Show selected tab
+            document.getElementById(tabName + 'Tab').classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Login form handler
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (login(email, password)) {
+                window.location = 'dashboard.html';
+            } else {
+                alert('Email o contraseña incorrectos');
+            }
+        });
+
+        // Register form handler
+        document.getElementById('registerForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const userData = {
+                name: document.getElementById('regName').value,
+                email: document.getElementById('regEmail').value,
+                password: document.getElementById('regPassword').value,
+                company: document.getElementById('regCompany').value,
+                nif: document.getElementById('regNif').value
+            };
+            
+            const result = register(userData);
+            if (result.success) {
+                document.getElementById('successMessage').style.display = 'block';
+                
+                // Auto login after successful registration
+                setTimeout(() => {
+                    login(userData.email, userData.password);
+                    window.location = 'dashboard.html';
+                }, 2000);
+            } else {
+                alert(result.message);
+            }
+        });
+
+        // Load users on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadUsersFromLocalStorage();
+        });
+    </script>
+</body>
+</html>
